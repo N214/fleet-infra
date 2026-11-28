@@ -284,19 +284,21 @@ VCN ranges into the tailnet.
 - **Symptom:** `vmauth-vm-stack` enters `CrashLoopBackOff` with `FATAL: cannot send SIGHUP to itself: permission denied`
   every time `config-reloader` triggers `POST /-/reload`. Other Go pods (e.g. `grafana`, `etcd`) log AppArmor
   `DENIED` for `signal=urg` (Go async preemption), causing occasional liveness probe timeouts.
-- **Cause:** Ubuntu 26.04 sets `kernel.apparmor_restrict_unprivileged_unconfined=1`. Ubuntu ships `/etc/apparmor.d/runc`
-  (a named `flags=(unconfined)` profile) for `/usr/{bin,sbin}/runc`, so Docker containers transition cleanly to
-  `docker-default`. k3s bundles its own `runc` at `/var/lib/rancher/k3s/data/*/bin/runc`, which runs as unnamed
-  `unconfined`; the kernel converts its `change_onexec` into stacked `cri-containerd.apparmor.d//&unconfined`.
-  Because containerd's generated `cri-containerd.apparmor.d` only permits signals to `peer=cri-containerd.apparmor.d`,
-  all self-signals (`SIGHUP`, `SIGURG`, `SIGTERM`) are denied.
-- **Fix (installed):** [`hosts/vm/etc/apparmor.d/k3s-runc`](hosts/vm/etc/apparmor.d/k3s-runc) mirrors
-  `/etc/apparmor.d/runc` for `/var/lib/rancher/k3s/data/*/bin/runc`, keeping `kernel.apparmor_restrict_unprivileged_unconfined=1`
-  enabled. Any pod started after loading the profile gets the clean `cri-containerd.apparmor.d (enforce)` label.
+- **Cause:** Ubuntu 26.04 sets `kernel.apparmor_restrict_unprivileged_unconfined=1`. k3s bundles its own `runc`
+  at `/var/lib/rancher/k3s/data/*/bin/runc` (running as `unconfined`), so the kernel converts `change_onexec`
+  into stacked `cri-containerd.apparmor.d//&unconfined`. Because containerd's generated `cri-containerd.apparmor.d`
+  only permits internal signals to `peer=cri-containerd.apparmor.d` and external signals from `peer=unconfined`,
+  stacking breaks all self-signals (`SIGHUP`, `SIGURG`, `SIGTERM`), while giving k3s's `runc` a named profile
+  breaks pod termination (`runc` `SIGTERM`/`SIGKILL` denied by `cri-containerd.apparmor.d`).
+- **Fix (installed):** [`hosts/vm/etc/sysctl.d/91-k3s-apparmor-unconfined.conf`](hosts/vm/etc/sysctl.d/91-k3s-apparmor-unconfined.conf)
+  sets `kernel.apparmor_restrict_unprivileged_unconfined=0` while leaving
+  `kernel.apparmor_restrict_unprivileged_userns=1` enabled. Pods started afterward get the clean
+  `cri-containerd.apparmor.d (enforce)` label and can both self-signal and terminate cleanly (temporary until
+  k3s ships containerd with stacked-peer rules, upstream containerd#14485).
 - **On a rebuilt host:**
   ```bash
-  sudo install -m 0644 hosts/vm/etc/apparmor.d/k3s-runc /etc/apparmor.d/k3s-runc
-  sudo apparmor_parser -r /etc/apparmor.d/k3s-runc
+  sudo install -m 0644 hosts/vm/etc/sysctl.d/91-k3s-apparmor-unconfined.conf /etc/sysctl.d/
+  sudo sysctl -p /etc/sysctl.d/91-k3s-apparmor-unconfined.conf
   ```
 
 ## End-to-end checks
