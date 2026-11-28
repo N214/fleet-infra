@@ -160,8 +160,10 @@ apps ──OTLP :4317/:4318──────────▶                    
   Kubernetes / Views and Node Exporter dashboards. The Cilium HelmRelease ships the Cilium, Operator and Hubble
   dashboards (`dashboards`, `operator.dashboards`, `hubble.metrics.dashboards`) into `monitoring` with
   `grafana_folder: Cilium`.
-- **Custom dashboards** (no chart ships them) live in `base/monitoring/hub/dashboards/`: Kubernetes (API Server,
-  CoreDNS) and Flux (Cluster Stats and Control Plane, from `fluxcd/flux2-monitoring-example`). A
+- **Custom dashboards** (no chart ships them) live in `base/monitoring/hub/dashboards/`: Host (`nodes.json`,
+  from `prometheus/node_exporter` node-mixin / Grafana ID 23686, focused on CPU, Memory, Disk and Network),
+  Kubernetes (API Server, CoreDNS) and Flux (Cluster Stats and Control Plane, from
+  `fluxcd/flux2-monitoring-example`). A
   `configMapGenerator` makes one ConfigMap per JSON file, labeled `grafana_dashboard: "1"`, with a
   `grafana_folder` annotation that the sidecar turns into a Grafana folder. To add one, drop the JSON in a folder
   there and add a generator entry. Datasource references must be the default datasource, uid `VictoriaMetrics`,
@@ -276,6 +278,26 @@ every connection to the Gateway was refused.
 The pod CIDR `10.0.0.0/16` (this node's `/24` is `10.0.0.0/24`) overlaps the VCN subnet `10.0.0.0/24` on
 `enp0s3`. That works on a single node but blocks traffic to other hosts in the VCN. Don't advertise pod or
 VCN ranges into the tailnet.
+
+### 5. Ubuntu 26.04 AppArmor profile stacking breaks self-signals in k3s containers
+
+- **Symptom:** `vmauth-vm-stack` enters `CrashLoopBackOff` with `FATAL: cannot send SIGHUP to itself: permission denied`
+  every time `config-reloader` triggers `POST /-/reload`. Other Go pods (e.g. `grafana`, `etcd`) log AppArmor
+  `DENIED` for `signal=urg` (Go async preemption), causing occasional liveness probe timeouts.
+- **Cause:** Ubuntu 26.04 sets `kernel.apparmor_restrict_unprivileged_unconfined=1`. Ubuntu ships `/etc/apparmor.d/runc`
+  (a named `flags=(unconfined)` profile) for `/usr/{bin,sbin}/runc`, so Docker containers transition cleanly to
+  `docker-default`. k3s bundles its own `runc` at `/var/lib/rancher/k3s/data/*/bin/runc`, which runs as unnamed
+  `unconfined`; the kernel converts its `change_onexec` into stacked `cri-containerd.apparmor.d//&unconfined`.
+  Because containerd's generated `cri-containerd.apparmor.d` only permits signals to `peer=cri-containerd.apparmor.d`,
+  all self-signals (`SIGHUP`, `SIGURG`, `SIGTERM`) are denied.
+- **Fix (installed):** [`hosts/vm/etc/apparmor.d/k3s-runc`](hosts/vm/etc/apparmor.d/k3s-runc) mirrors
+  `/etc/apparmor.d/runc` for `/var/lib/rancher/k3s/data/*/bin/runc`, keeping `kernel.apparmor_restrict_unprivileged_unconfined=1`
+  enabled. Any pod started after loading the profile gets the clean `cri-containerd.apparmor.d (enforce)` label.
+- **On a rebuilt host:**
+  ```bash
+  sudo install -m 0644 hosts/vm/etc/apparmor.d/k3s-runc /etc/apparmor.d/k3s-runc
+  sudo apparmor_parser -r /etc/apparmor.d/k3s-runc
+  ```
 
 ## End-to-end checks
 

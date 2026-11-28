@@ -1,0 +1,15 @@
+# Mirror Ubuntu's /etc/apparmor.d/runc for k3s's bundled runc.
+# With kernel.apparmor_restrict_unprivileged_unconfined=1 (Ubuntu 26.04 default),
+# an unnamed "unconfined" runc has change_onexec converted to a stacked profile
+# (cri-containerd.apparmor.d//&unconfined), causing AppArmor to deny self-signals
+# (SIGHUP in vmauth, SIGURG in Go runtimes like grafana/etcd).
+
+abi <abi/5.0>,
+include <tunables/global>
+
+profile k3s-runc /var/lib/rancher/k3s/data/*/bin/runc flags=(unconfined) {
+  userns,
+  @{exec_path} mr,
+
+  include if exists <local/k3s-runc>
+}

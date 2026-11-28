@@ -8,8 +8,17 @@ kind: Kustomization
 # saved `current`; the copies below were normalized that way.
 #   kubernetes/: dotdc/grafana-dashboards-kubernetes (k8s-system-api-server, k8s-system-coredns)
 #   flux/: fluxcd/flux2-monitoring-example@7ab65dc monitoring/configs/dashboards
+#   host/: prometheus/node_exporter node-mixin (Grafana ID 23686, focused CPU/Memory/Disk/Network)
 namespace: monitoring
 configMapGenerator:
+  - name: grafana-dashboard-node-exporter-nodes
+    files: [host/nodes.json]
+    options: &host
+      disableNameSuffixHash: true
+      labels:
+        grafana_dashboard: "1"
+      annotations:
+        grafana_folder: Host
   - name: grafana-dashboard-api-server
     files: [kubernetes/api-server.json]
     options: &kubernetes
