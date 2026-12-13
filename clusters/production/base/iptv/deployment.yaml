@@ -16,7 +16,11 @@ spec:
       labels:
         app.kubernetes.io/name: iptv
     spec:
-      shareProcessNamespace: true
+      dnsPolicy: None
+      dnsConfig:
+        nameservers:
+          - 1.1.1.1
+          - 8.8.8.8
       containers:
         - name: iptv
           image: akiralereal/iptv:latest
