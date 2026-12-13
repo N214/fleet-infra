@@ -6,3 +6,4 @@ resources:
   - overlays/production/cert-manager
   - overlays/production/tailscale-operator
   - overlays/production/monitoring
+  - overlays/production/iptv

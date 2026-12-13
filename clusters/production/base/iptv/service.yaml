@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: iptv
+  labels:
+    app.kubernetes.io/name: iptv
+spec:
+  selector:
+    app.kubernetes.io/name: iptv
+  ports:
+    - name: http
+      port: 1905
+      targetPort: http
+      protocol: TCP

@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iptv
+  labels:
+    app.kubernetes.io/name: iptv
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: iptv
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: iptv
+    spec:
+      shareProcessNamespace: true
+      containers:
+        - name: iptv
+          image: akiralereal/iptv:latest
+          imagePullPolicy: Always
+          ports:
+            - name: http
+              containerPort: 1905
+              protocol: TCP
+          env:
+            - name: mport
+              value: "1905"
+            - name: mhost
+              value: "https://iptv.ntcloud.dev"
+            - name: mdataDir
+              value: "/iptv/data"
+            - name: menableMigu
+              value: "false"
+            - name: menableClientDispatch
+              value: "true"
+          volumeMounts:
+            - name: data
+              mountPath: /iptv/data
+            - name: dshm
+              mountPath: /dev/shm
+          readinessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: iptv-data
+        - name: dshm
+          emptyDir:
+            medium: Memory
+            sizeLimit: 256Mi
