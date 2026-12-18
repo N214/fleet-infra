@@ -151,9 +151,9 @@ CoreDNS / Cilium / Hubble / Flux ────┘          (cluster=production)  
   (the chart default is a 20Gi `local-path` PVC).
 - **Grafana:** GitHub OAuth SSO (`auto_login`, local login form disabled), restricted strictly to GitHub user
   `N214` as `GrafanaAdmin` (`role_attribute_strict: true`). OAuth credentials live in Secret
-  `monitoring/grafana-github-oauth` (initial admin account stays in `monitoring/grafana-admin`). It has three datasources:
-  `VictoriaMetrics` (Prometheus type, the default), `VictoriaMetrics (DS)` (MetricsQL plugin) and
-  `VictoriaMetrics (high-res)` (see [High-resolution metrics](#high-resolution-metrics)). The chart's
+  `monitoring/grafana-github-oauth` (initial admin account stays in `monitoring/grafana-admin`). It has two datasources:
+  `VictoriaMetrics` (Prometheus type, the default, used by all dashboards) and `VictoriaMetrics (DS)`
+  (VictoriaMetrics MetricsQL plugin for Explore). The chart's
   sync-job downloads dashboards from GitHub on install/upgrade: Node Exporter Full, Kubernetes Views
   (`Global`, `Namespaces`, `Nodes`, `Pods`), Kubernetes System (`API Server`, `CoreDNS`), and VictoriaMetrics
   (`single-node`, `vmagent`, `operator`). Grafana isn't persistent either, so dashboards
@@ -167,22 +167,6 @@ CoreDNS / Cilium / Hubble / Flux ────┘          (cluster=production)  
   makes one ConfigMap per JSON file, labeled `grafana_dashboard: "1"`, with a `grafana_folder` annotation
   that the sidecar turns into a Grafana folder. Datasource references must be the default datasource, uid
   `VictoriaMetrics`, or a datasource variable without a saved `current`.
-
-### High-resolution metrics
-
-VictoriaMetrics stores millisecond timestamps, and Grafana can query down to a 1 ms step. Use the
-`VictoriaMetrics (high-res)` datasource (uid `VictoriaMetricsHighRes`) for such series:
-
-- **Step floor:** Grafana's step is the time range divided by the panel width, but never below the panel's
-  *Min interval*, or else the datasource's `timeInterval`. A Prometheus-type datasource without `timeInterval`
-  (like `VictoriaMetrics`) uses 15s, so it can't zoom below 15s steps. The high-res datasource sets `1ms`.
-- **Newest samples:** VictoriaMetrics hides the last 30s from queries (`-search.latencyOffset`). The high-res
-  datasource sends `latency_offset=1s` with each query instead of changing the global flag.
-- **Zoomed-out panels** return one sample per step, so short spikes disappear. Wrap the series in
-  `max_over_time(m[$__interval])` (or `min_`/`avg_over_time`) to keep them.
-- **Ingestion:** scrapes and OTel SDK exporters produce one point per collection interval. Write each sample with
-  its own timestamp instead, e.g. JSON lines to `/api/v1/import` on `vmsingle-vm-stack:8428` (or `vmagent-vm-stack:8429`
-  to include `cluster=production`). Don't set `-dedup.minScrapeInterval`: it would collapse the samples.
 
 ### Monitoring gotchas
 
