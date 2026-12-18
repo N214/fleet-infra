@@ -10,12 +10,15 @@ patches:
       name: vm-stack
   # Kustomize drops `null` values in strategic-merge patches (the file above), so Helm "remove this chart
   # default" values go in JSON6902 patches. Must stay after vm-stack-patch.yaml, which creates the parent keys.
-  # storage: null removes the chart's 20Gi PVC; VMSingle then uses an emptyDir (metrics are ephemeral by design).
+  # storage: null removes the chart's 20Gi PVCs; VMSingle and VLSingle then use emptyDir (ephemeral by design).
   - target:
       kind: HelmRelease
       name: vm-stack
     patch: |-
       - op: add
         path: /spec/values/vmsingle/spec/storage
+        value: null
+      - op: add
+        path: /spec/values/vlsingle/spec/storage
         value: null
 namespace: monitoring

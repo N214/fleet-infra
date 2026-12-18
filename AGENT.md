@@ -23,7 +23,7 @@ Gateway, Envoy or Tailscale networking.
 | Cilium | 1.19.x via HelmRelease. kube-proxy replacement, native routing, pod CIDR `10.0.0.0/16`, Gateway API (not host-network), external `cilium-envoy` DaemonSet, Hubble relay and UI |
 | TLS | cert-manager, ClusterIssuer `cloudflare-issuer` (ACME DNS-01 via Cloudflare), Certificate `kube-system/cloudflare-cert` for `*.ntcloud.dev` |
 | Tailscale | Tailnet `tail8d4c27.ts.net`. Host `tailscaled` 1.102.4 (apt). Kubernetes operator 1.102.4 via Flux HelmRelease `tailscale/tailscale-operator`; proxies run `tailscale/tailscale:v1.102.5` |
-| Monitoring | Native `victoria-metrics-k8s-stack` 0.100.2: VMAgent → VMSingle v1.158, Grafana, bundled node-exporter & kube-state-metrics. Namespace `monitoring`; see [Monitoring](#monitoring) |
+| Monitoring | Native `victoria-metrics-k8s-stack` 0.100.2: VMAgent → VMSingle v1.158, VLAgent → VLSingle v1.56, Grafana, bundled node-exporter & kube-state-metrics. Namespace `monitoring`; see [Monitoring](#monitoring) |
 | DNS | Cloudflare zone `ntcloud.dev`. `*.ntcloud.dev` is an `A` record to `100.114.165.114`, **DNS only** |
 
 ## Repository layout
@@ -123,18 +123,16 @@ tailnet device -> 100.114.165.114:80/443     Tailscale device "kube-system-gatew
 
 ```text
 node-exporter / kube-state-metrics ──┐
-kubelet / cAdvisor / API Server ─────┼─scrape─▶ vmagent-vm-stack:8429 ──remote-write──▶ vmsingle-vm-stack:8428
-CoreDNS / Cilium / Hubble / Flux ────┘          (cluster=production)                    (emptyDir, 7d)
-                                                                                              │
-                                                                                              ▼
-                                                                           Grafana: https://grafana.ntcloud.dev
+kubelet / cAdvisor / API Server ─────┼─scrape─▶ vmagent-vm-stack:8429 ──remote-write──▶ vmsingle-vm-stack:8428 (emptyDir, 7d) ──┐
+CoreDNS / Cilium / Hubble / Flux ────┘          (cluster=production)                                                            ├──▶ Grafana: https://grafana.ntcloud.dev
+pod logs (/var/log/pods) ──────────────collect─▶ vlagent-vm-stack:9429 ──remote-write──▶ vlsingle-vm-stack:9428 (emptyDir, 7d) ─┘
 ```
 
 - **Native `victoria-metrics-k8s-stack`** (`base/monitoring/vm-stack.yaml`, `overlays/production/monitoring/vm-stack-patch.yaml`):
-  single HelmRelease `vm-stack` running VictoriaMetrics Operator, `VMAgent`, `VMSingle`, `Grafana`,
-  `prometheus-node-exporter` (`listenOnAllInterfaces: false`, node IP only), and `kube-state-metrics`.
-  `vmauth` (chart default), `vmalert`, `alertmanager`, `defaultRules`, and the `kube-prometheus`
-  recording-rule dashboards are disabled.
+  single HelmRelease `vm-stack` running VictoriaMetrics Operator, `VMAgent`, `VMSingle`, `VLAgent` (DaemonSet
+  `k8sCollector` for pod logs), `VLSingle`, `Grafana`, `prometheus-node-exporter` (`listenOnAllInterfaces: false`,
+  node IP only), and `kube-state-metrics`. `vmauth` (chart default), `vmalert`, `alertmanager`, `defaultRules`,
+  and the `kube-prometheus` recording-rule dashboards are disabled.
 - **Scraping (`VMAgent`)**: `selectAllByDefault: true` (chart default) with `externalLabels.cluster: production`
   (needed by the Hubble and Host/Nodes dashboards) writes directly to `vmsingle-vm-stack:8428`. Native chart
   scrapes cover `node-exporter`, `kube-state-metrics`, `kubelet` (`/metrics`, `/metrics/cadvisor`, `/metrics/probes`),
@@ -145,18 +143,20 @@ CoreDNS / Cilium / Hubble / Flux ────┘          (cluster=production)  
   `kube-system/clustermesh-apiserver`) is also converted automatically by the operator.
 - **Flux resource state:** `kube-state-metrics`' `customResourceState` config exports `gotk_resource_info`
   (ready, suspended, revision) for Flux objects (`vm-stack-patch.yaml`).
-- **VictoriaMetrics (`VMSingle`)**: retention is `7d`.
-- **No PVC.** Metrics are lost whenever the VMSingle pod is recreated (chart upgrade, config change, reboot).
-  To persist them, remove the JSON6902 `storage: null` patch in `overlays/production/monitoring/kustomization.yaml`
-  (the chart default is a 20Gi `local-path` PVC).
+- **VictoriaMetrics (`VMSingle`) & VictoriaLogs (`VLSingle`)**: retention is `7d` (`VLSingle` also caps disk
+  usage at `10GiB`). `VLAgent` (`k8sCollector.enabled: true`) runs as a DaemonSet collecting container logs from
+  `/var/log/pods` and shipping them to `vlsingle-vm-stack:9428`.
+- **No PVC.** Metrics and logs are lost whenever the `VMSingle` or `VLSingle` pod is recreated (chart upgrade,
+  config change, reboot). To persist them, remove the JSON6902 `storage: null` patches in
+  `overlays/production/monitoring/kustomization.yaml` (the chart default is a 20Gi `local-path` PVC each).
 - **Grafana:** GitHub OAuth SSO (`auto_login`, local login form disabled), restricted strictly to GitHub user
   `N214` as `GrafanaAdmin` (`role_attribute_strict: true`). OAuth credentials live in Secret
-  `monitoring/grafana-github-oauth` (initial admin account stays in `monitoring/grafana-admin`). It has two datasources:
-  `VictoriaMetrics` (Prometheus type, the default, used by all dashboards) and `VictoriaMetrics (DS)`
-  (VictoriaMetrics MetricsQL plugin for Explore). The chart's
+  `monitoring/grafana-github-oauth` (initial admin account stays in `monitoring/grafana-admin`). It has three datasources:
+  `VictoriaMetrics` (Prometheus type, the default, used by all dashboards), `VictoriaMetrics (DS)`
+  (MetricsQL plugin for Explore), and `VictoriaLogs (DS)` (LogsQL plugin querying `vlsingle-vm-stack:9428`). The chart's
   sync-job downloads dashboards from GitHub on install/upgrade: Node Exporter Full, Kubernetes Views
-  (`Global`, `Namespaces`, `Nodes`, `Pods`), Kubernetes System (`API Server`, `CoreDNS`), and VictoriaMetrics
-  (`single-node`, `vmagent`, `operator`). Grafana isn't persistent either, so dashboards
+  (`Global`, `Namespaces`, `Nodes`, `Pods`), Kubernetes System (`API Server`, `CoreDNS`), VictoriaMetrics
+  (`single-node`, `vmagent`, `operator`), and VictoriaLogs (`single-node`, `vlagent`). Grafana isn't persistent either, so dashboards
   edited in the UI are lost on restart; keep them in Git.
 - **Dashboards shipped by a chart** stay with that chart, so they track its version. `vm-stack` ships the
   Kubernetes, Node Exporter and VictoriaMetrics dashboards; Cilium ships the Cilium, Operator and Hubble

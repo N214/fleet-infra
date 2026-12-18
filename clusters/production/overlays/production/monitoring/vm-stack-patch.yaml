@@ -31,6 +31,29 @@ spec:
           limits:
             memory: 512Mi
 
+    vlsingle:
+      enabled: true
+      spec:
+        retentionPeriod: "7d"
+        retentionMaxDiskSpaceUsageBytes: "10GiB"
+        # storage: null is set by a JSON6902 patch in kustomization.yaml (Kustomize drops nulls in this file).
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 1Gi
+
+    vlagent:
+      enabled: true
+      spec:
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+
     prometheus-node-exporter:
       service:
         # Listen on the node IP only (host network), not on every interface such as tailscale0.
@@ -277,9 +300,10 @@ spec:
           enabled: false
 
     grafana:
-      # Adds the "VictoriaMetrics (DS)" datasource (MetricsQL) next to the default Prometheus-type one.
+      # Adds "VictoriaMetrics (DS)" (MetricsQL) and "VictoriaLogs (DS)" (LogsQL) datasources.
       plugins:
         - victoriametrics-metrics-datasource
+        - victoriametrics-logs-datasource
       # Secret created by hand (not in Git): keys admin-user, admin-password.
       admin:
         existingSecret: grafana-admin
