@@ -54,10 +54,13 @@ Gateway, Envoy or Tailscale networking.
 - **Warning:** `overlays/production/cert-manager/cluster-issuer.yaml` *does* contain the Cloudflare DNS-01 API
   token in plain text. Rotate it and move it out of Git (SOPS, or a hand-made Secret like the one above).
   Don't commit new secrets.
-- Secret `monitoring/grafana-admin` (keys `admin-user`, `admin-password`): the Grafana login. Read the password
+- Secret `monitoring/grafana-admin` (keys `admin-user`, `admin-password`): the initial Grafana admin account. Read the password
   with `kubectl -n monitoring get secret grafana-admin -o jsonpath='{.data.admin-password}' | base64 -d`.
   Recreate it with
   `kubectl -n monitoring create secret generic grafana-admin --from-literal=admin-user=admin --from-literal=admin-password="$(openssl rand -base64 24)"`.
+- Secret `monitoring/grafana-github-oauth` (keys `client-id`, `client-secret`): GitHub OAuth App credentials for Grafana SSO
+  (callback URL `https://grafana.ntcloud.dev/login/github`). Recreate it with
+  `kubectl -n monitoring create secret generic grafana-github-oauth --from-literal=client-id=... --from-literal=client-secret=...`.
 - Host configuration: `tailscaled`, the k3s config, `/etc/sysctl.d` (a copy lives in `hosts/vm/`).
 
 ## Tailnet access to cluster services
@@ -146,7 +149,9 @@ CoreDNS / Cilium / Hubble / Flux ────┘          (cluster=production)  
 - **No PVC.** Metrics are lost whenever the VMSingle pod is recreated (chart upgrade, config change, reboot).
   To persist them, remove the JSON6902 `storage: null` patch in `overlays/production/monitoring/kustomization.yaml`
   (the chart default is a 20Gi `local-path` PVC).
-- **Grafana:** user `admin`, password in Secret `monitoring/grafana-admin`. It has three datasources:
+- **Grafana:** GitHub OAuth SSO (`auto_login`, local login form disabled), restricted strictly to GitHub user
+  `N214` as `GrafanaAdmin` (`role_attribute_strict: true`). OAuth credentials live in Secret
+  `monitoring/grafana-github-oauth` (initial admin account stays in `monitoring/grafana-admin`). It has three datasources:
   `VictoriaMetrics` (Prometheus type, the default), `VictoriaMetrics (DS)` (MetricsQL plugin) and
   `VictoriaMetrics (high-res)` (see [High-resolution metrics](#high-resolution-metrics)). The chart's
   sync-job downloads dashboards from GitHub on install/upgrade: Node Exporter Full, Kubernetes Views
@@ -286,7 +291,8 @@ kubectl -n tailscale get pods
 kubectl -n kube-system exec ds/cilium -c cilium-agent -- hubble observe --since 5m --verdict DROPPED
 
 # Monitoring (from a tailnet device)
-curl -sS -o /dev/null -w '%{http_code}\n' https://grafana.ntcloud.dev/login                             # expect 200
+curl -sS -o /dev/null -w '%{http_code}\n' https://grafana.ntcloud.dev/api/health                        # expect 200
+curl -sS -o /dev/null -w '%{http_code}\n' https://grafana.ntcloud.dev/login                             # expect 302 -> GitHub OAuth
 # Monitoring (on the node): every job up=1 with cluster="production"
 kubectl -n monitoring get helmrelease,pods,vmagent,vmsingle,vmpodscrape,vmservicescrape,vmnodescrape
 VM=$(kubectl -n monitoring get svc vmsingle-vm-stack -o jsonpath='{.spec.clusterIP}')

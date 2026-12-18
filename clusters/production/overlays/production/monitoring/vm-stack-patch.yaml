@@ -299,6 +299,16 @@ spec:
       # Secret created by hand (not in Git): keys admin-user, admin-password.
       admin:
         existingSecret: grafana-admin
+      # Secret created by hand (not in Git): keys client-id, client-secret (GitHub OAuth App).
+      envValueFrom:
+        GF_AUTH_GITHUB_CLIENT_ID:
+          secretKeyRef:
+            name: grafana-github-oauth
+            key: client-id
+        GF_AUTH_GITHUB_CLIENT_SECRET:
+          secretKeyRef:
+            name: grafana-github-oauth
+            key: client-secret
       sidecar:
         dashboards:
           # Folder per grafana_folder annotation (base/monitoring/dashboards); unannotated ones go to General.
@@ -308,6 +318,14 @@ spec:
       grafana.ini:
         server:
           root_url: https://grafana.ntcloud.dev
+        auth:
+          disable_login_form: true
+        auth.github:
+          enabled: true
+          auto_login: true
+          role_attribute_path: "login == 'N214' && 'GrafanaAdmin'"
+          role_attribute_strict: true
+          allow_assign_grafana_admin: true
       route:
         main:
           enabled: true
