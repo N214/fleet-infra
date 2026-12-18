@@ -96,8 +96,7 @@ spec:
       config:
         enabled: false
         domain: mesh.cilium.io
-    # Agent metrics on :9962, scraped by the OTel collector (base/monitoring/agent/otel.yaml). No ServiceMonitor:
-    # nothing here runs Prometheus or vmagent, and one would double-scrape if vmagent is added later.
+    # Agent metrics on :9962, scraped by vmagent via VMPodScrape in vm-stack (no ServiceMonitor, to avoid double-scraping).
     prometheus:
       enabled: true
       serviceMonitor:

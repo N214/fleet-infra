@@ -5,24 +5,13 @@ metadata:
   namespace: flux-system
 spec:
   values:
-    # Stable names: VMSingle vm-stack -> Service vmsingle-vm-stack:8428, VMAuth -> vmauth-vm-stack:8427.
+    # Stable names: VMSingle vm-stack -> Service vmsingle-vm-stack:8428, VMAgent -> vmagent-vm-stack:8429.
     fullnameOverride: vm-stack
-
-    victoria-metrics-operator:
-      # Nothing scrapes VMServiceScrapes (no vmagent; the OTel collector is the only collector).
-      serviceMonitor:
-        enabled: false
 
     vmsingle:
       spec:
         retentionPeriod: "7d"
         # storage: null is set by a JSON6902 patch in kustomization.yaml (Kustomize drops nulls in this file).
-        extraArgs:
-          # OTel-compatible ingestion: OTLP names/labels converted to Prometheus style (k8s.pod.name -> k8s_pod_name,
-          # units and _total suffixes). Idempotent for names that are already Prometheus-style.
-          opentelemetry.usePrometheusNaming: "true"
-          # No otel_scope_* labels, so series stay identical across collector upgrades.
-          opentelemetry.promoteScopeMetadata: "false"
         resources:
           requests:
             cpu: 100m
@@ -30,36 +19,250 @@ spec:
           limits:
             memory: 1Gi
 
-    # Single ingest point for every cluster's collector. Each VMUser adds its cluster=<name> label (extra_label),
-    # so clusters cannot write under another cluster's name. Exposed on the tailnet as metrics.ntcloud.dev.
-    vmauth:
-      enabled: true
-      spec:
-        selectAllByDefault: true
-        unauthorizedUserAccessSpec:
-          disabled: true
-
-    # The OTel collector replaces vmagent and the chart's own exporters (they come from the agent bundle).
     vmagent:
-      enabled: false
+      spec:
+        # Required by the Hubble dashboards and custom Host/Nodes dashboard (which filter on cluster="$cluster").
+        externalLabels:
+          cluster: production
+        resources:
+          requests:
+            cpu: 50m
+            memory: 128Mi
+          limits:
+            memory: 512Mi
+
     prometheus-node-exporter:
-      enabled: false
+      service:
+        # Listen on the node IP only (host network), not on every interface such as tailscale0.
+        listenOnAllInterfaces: false
+
     kube-state-metrics:
-      enabled: false
-    kubelet:
-      enabled: false
-    kubeApiServer:
-      enabled: false
+      # Flux resource state as gotk_resource_info (Flux Cluster Stats dashboard). From
+      # fluxcd/flux2-monitoring-example@7ab65dc, minus the image automation kinds (not installed). Standard collectors stay on.
+      rbac:
+        extraRules:
+          - apiGroups:
+              - source.toolkit.fluxcd.io
+              - kustomize.toolkit.fluxcd.io
+              - helm.toolkit.fluxcd.io
+              - notification.toolkit.fluxcd.io
+            resources:
+              - gitrepositories
+              - buckets
+              - helmrepositories
+              - helmcharts
+              - ocirepositories
+              - kustomizations
+              - helmreleases
+              - alerts
+              - providers
+              - receivers
+            verbs:
+              - list
+              - watch
+      customResourceState:
+        enabled: true
+        config:
+          spec:
+            resources:
+              - groupVersionKind:
+                  group: kustomize.toolkit.fluxcd.io
+                  version: v1
+                  kind: Kustomization
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux Kustomization resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, '[type=Ready]', status]
+                      suspended: [spec, suspend]
+                      revision: [status, lastAppliedRevision]
+                      source_name: [spec, sourceRef, name]
+              - groupVersionKind:
+                  group: helm.toolkit.fluxcd.io
+                  version: v2
+                  kind: HelmRelease
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux HelmRelease resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, '[type=Ready]', status]
+                      suspended: [spec, suspend]
+                      revision: [status, history, '0', chartVersion]
+                      chart_name: [status, history, '0', chartName]
+                      chart_app_version: [status, history, '0', appVersion]
+                      chart_ref_name: [spec, chartRef, name]
+                      chart_source_name: [spec, chart, spec, sourceRef, name]
+              - groupVersionKind:
+                  group: source.toolkit.fluxcd.io
+                  version: v1
+                  kind: GitRepository
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux GitRepository resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, '[type=Ready]', status]
+                      suspended: [spec, suspend]
+                      revision: [status, artifact, revision]
+                      url: [spec, url]
+              - groupVersionKind:
+                  group: source.toolkit.fluxcd.io
+                  version: v1
+                  kind: Bucket
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux Bucket resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, '[type=Ready]', status]
+                      suspended: [spec, suspend]
+                      revision: [status, artifact, revision]
+                      endpoint: [spec, endpoint]
+                      bucket_name: [spec, bucketName]
+              - groupVersionKind:
+                  group: source.toolkit.fluxcd.io
+                  version: v1
+                  kind: HelmRepository
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux HelmRepository resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, '[type=Ready]', status]
+                      suspended: [spec, suspend]
+                      revision: [status, artifact, revision]
+                      url: [spec, url]
+              - groupVersionKind:
+                  group: source.toolkit.fluxcd.io
+                  version: v1
+                  kind: HelmChart
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux HelmChart resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, '[type=Ready]', status]
+                      suspended: [spec, suspend]
+                      revision: [status, artifact, revision]
+                      chart_name: [spec, chart]
+                      chart_version: [spec, version]
+              - groupVersionKind:
+                  group: source.toolkit.fluxcd.io
+                  version: v1
+                  kind: OCIRepository
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux OCIRepository resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, '[type=Ready]', status]
+                      suspended: [spec, suspend]
+                      revision: [status, artifact, revision]
+                      url: [spec, url]
+              - groupVersionKind:
+                  group: notification.toolkit.fluxcd.io
+                  version: v1beta3
+                  kind: Alert
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux Alert resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      suspended: [spec, suspend]
+              - groupVersionKind:
+                  group: notification.toolkit.fluxcd.io
+                  version: v1beta3
+                  kind: Provider
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux Provider resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      suspended: [spec, suspend]
+              - groupVersionKind:
+                  group: notification.toolkit.fluxcd.io
+                  version: v1
+                  kind: Receiver
+                metricNamePrefix: gotk
+                metrics:
+                  - name: resource_info
+                    help: The current state of a Flux Receiver resource.
+                    each:
+                      type: Info
+                      info:
+                        labelsFromPath:
+                          name: [metadata, name]
+                    labelsFromPath:
+                      exported_namespace: [metadata, namespace]
+                      ready: [status, conditions, '[type=Ready]', status]
+                      suspended: [spec, suspend]
+                      webhook_path: [status, webhookPath]
+
+    # Control-plane components embedded in k3s server (not separate pods).
     kubeControllerManager:
-      enabled: false
-    coreDns:
       enabled: false
     kubeEtcd:
       enabled: false
     kubeScheduler:
       enabled: false
 
-    # Alerting: later.
+    # Alerting disabled (metrics and dashboards only).
     vmalert:
       enabled: false
     alertmanager:
@@ -67,21 +270,10 @@ spec:
     defaultRules:
       enabled: false
 
-    # Dashboards: node-exporter-full, k8s-views-{global,namespaces,nodes,pods}, VictoriaMetrics single-node.
     defaultDashboards:
-      dashboards:
-        victoriametrics-operator:
-          enabled: false
-        grafana-overview:
-          enabled: false
       sources:
-        # Defaults to the (disabled) node-exporter subchart toggle; the agent bundle provides node-exporter.
-        node-exporter-full:
-          enabled: true
-        # Needs recording rules (vmalert): enable together with alerting.
+        # Needs recording rules (vmalert): keep disabled while alerting is off.
         kube-prometheus:
-          enabled: false
-        victoriametrics-operator:
           enabled: false
 
     # Millisecond drill-down (AGENT.md "High-resolution metrics"). Added next to the chart-managed VictoriaMetrics
@@ -107,13 +299,9 @@ spec:
       # Secret created by hand (not in Git): keys admin-user, admin-password.
       admin:
         existingSecret: grafana-admin
-      vmScrape:
-        enabled: false
       sidecar:
         dashboards:
-          # Cluster selector on the dashboards (every series carries cluster=<name>).
-          multicluster: true
-          # Folder per grafana_folder annotation (base/monitoring/hub/dashboards); unannotated ones go to General.
+          # Folder per grafana_folder annotation (base/monitoring/dashboards); unannotated ones go to General.
           folderAnnotation: grafana_folder
           provider:
             foldersFromFilesStructure: true
@@ -135,25 +323,52 @@ spec:
         limits:
           memory: 512Mi
 
-    # Rendered by the chart so the VMUser CRD (from the operator subchart) exists before the object.
-    # One VMUser per cluster; the operator generates the password into Secret vmuser-<name>.
+    # Rendered by the chart so the VMPodScrape CRD (from the operator subchart) exists before the objects.
     extraObjects:
       - apiVersion: operator.victoriametrics.com/v1beta1
-        kind: VMUser
+        kind: VMPodScrape
         metadata:
-          name: production
+          name: cilium
           namespace: monitoring
         spec:
-          username: production
-          generatePassword: true
-          targetRefs:
-            - crd:
-                kind: VMSingle
-                name: vm-stack
-                namespace: monitoring
-              paths:
-                - /opentelemetry/v1/metrics
-              query_args:
-                - name: extra_label
-                  values:
-                    - cluster=production
+          namespaceSelector:
+            matchNames:
+              - kube-system
+          selector:
+            matchLabels:
+              k8s-app: cilium
+          podTargetLabels:
+            - k8s-app
+          podMetricsEndpoints:
+            - port: prometheus
+            - port: hubble-metrics
+      - apiVersion: operator.victoriametrics.com/v1beta1
+        kind: VMPodScrape
+        metadata:
+          name: cilium-operator
+          namespace: monitoring
+        spec:
+          namespaceSelector:
+            matchNames:
+              - kube-system
+          selector:
+            matchLabels:
+              io.cilium/app: operator
+          podTargetLabels:
+            - io.cilium/app
+          podMetricsEndpoints:
+            - port: prometheus
+      - apiVersion: operator.victoriametrics.com/v1beta1
+        kind: VMPodScrape
+        metadata:
+          name: flux-system
+          namespace: monitoring
+        spec:
+          namespaceSelector:
+            matchNames:
+              - flux-system
+          selector:
+            matchLabels:
+              app.kubernetes.io/part-of: flux
+          podMetricsEndpoints:
+            - port: http-prom
