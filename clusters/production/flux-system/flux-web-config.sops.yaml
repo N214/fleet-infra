@@ -1,0 +1,24 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: flux-web-config
+    namespace: flux-system
+type: Opaque
+stringData:
+    config.yaml: ENC[AES256_GCM,data:C5CYHxr88lBc8vD8uFlBfUlEUM89N6cAh32pwzCAsaKmkbk76dzNjQ2COIM6bbFNEbNjsA2SN3at2Qwzl6AdEaJU+zE4kL+Z4eB26jng50j88dJAjmVFvqlnBe5vVVhgXUzQRqjDihNZO0xTj26jmOvG2nrSLjcIqWrvisjF0G6CoTVxkVsizfRlIVgZ+F0t1T7kv0QJIF/zSADe1VuLbnuWfVhbqjihUCQ7F27XIJUpX2f4YriLrEqP0pxTFqrBJMPdVNEIaIhsutKTLvGyXTCv1pAct6Qvwg1xQlfRVZvX+mR5IwE8Edkr0zdCaWh5EMW0PzzkqSclMOip22RiAnQqzr0c/SzG9tfZz2ftIVg7OmrMXMHv90KJlQVpVcgVe+vqd0b6uQ4PNO3vOfcmrTSOdkRjzBjc2+kA6sqdUJ8AQWQKfLCwNxdgVkv3MNCpirJ0mHyf2W5ufnF1LP39yGfnmylzwovyrsAm0cSw2q7KRgbacfq2UkVUBD4X93Aur9Yg5VR9Ra0qh0FmiV6ZnG37ExuXtXUKUgpYFPuHmGY8LIsWvus5zg8xHx41ruFCRnJ3O7KswLYUjZ6r7GncVDVYmTE1VRVqhpHg5jFSWxn4X9bN6P4oAzm/ZsuzZLP9h28JVgfTi718TBb4J3IS4bdY/Mi7ztHXovQaD1fiydpmRV4376CzG25foJxpv4tygROlXwBPSKvVXaRBR/HAS3JVYsQyKOjb+iz8eI/kGkGUeGvv5//tZqm+MvGeJq2wNdSBNUBLY51vCdBejQt4FFr1g1QiddDLLWz+pnF1gvoX1zPehRRfF4QZfGVlOwEuzUXv3XpXmKXs6wHxbD/IuG5zL3uVP4PWvk+FkO46Gcu+jp0KKwfVwDf/5kKIQBMUZX7/FfIySQJUJlG7m9GYnKs3jitjloyKHaBzc/1aCToBnWIEdxFHYsYd9jJW707a8ZV8mgUxEBleIUH7cwoHcp7CW2Cmd/wU9ed5Mxn5v1/Q1Hjl+xQeUsYJ/gliUjxKqSzJxLpefFTS/JSGp/w5n8/yuoh+/mgxjtOgdR3YaSP387HNNLg=,iv:/qyFqTr1hKF3OjQm9dbwLH9abqmD4Q6EKHl/hDd8aHU=,tag:e1VChAP0sIBG/TxF8HjPrw==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSBoejlNbEtKeU9JeVQ0V3VP
+            OTViWEpHT0JxdVorb1FPaUdweHpaSnRmSlhrCmVPeUkybUtQbm5NVWZzRkh2RTQ3
+            NEFxTzdPR0Y5WFlXbC9NWDJPbXhycEUKLS0tIDNyODcrb0ZWWUdhZ2JGRUY1MGtT
+            SFBIWW9EdERxdStFcHV4UmlTeS9hMW8KVu6O75g4+jpKF4pw3GVfIWwGcoyqk7M0
+            zmG0DeXaxH8As19umcesHq2fs7PmN7LZy2n59QhmCpFx2ge1x5RC0A==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1ccdgfvtvlvz3jlu3jf0k9tplg2u8z7zw5hwzt70dm4zjtfyzleksqkra9s
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-20T06:40:14Z"
+    mac: ENC[AES256_GCM,data:ERka3YjSOLL9MHUsFn0v9q7Jju2u4eRSZd/7b8SBc8y0GA4Yy6gRKyXyZkd1FjhEBzLvmWEpZeW9fL+gwWc4Am/NmChu3jsk45mX1Cyittz9xlpUPBT3j4Go5mxrUf069RFH2iyJEnIB95ixHLBucEjMOZ9AILMBFYn7Mwo9mm4=,iv:vAEXeoUf1lIqalvV8y0FKwCEmIyqip37W5JqmuG98YY=,tag:eeZ+f9co/OvIDz74sNCWlw==,type:str]
+    mac_only_encrypted: true
+    version: 3.13.3
