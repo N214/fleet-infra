@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - ../../../base/cert-manager
   - cluster-issuer.yaml
+  - cloudflare-api-token.sops.yaml
 patches:
   - path: helmrelease-patch.yaml
     target:

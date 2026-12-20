@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: Secret
+metadata:
+    name: grafana-admin
+    namespace: monitoring
+type: Opaque
+stringData:
+    admin-password: ENC[AES256_GCM,data:k5akPQE=,iv:2SEZov+Mwtk5tZCpwG0WYza3Ivij42HwGtD1aQ0k8RY=,tag:EzLjIUcioMLMnpHETCWVOA==,type:str]
+    admin-user: ENC[AES256_GCM,data:b2E5tHA=,iv:gEbOVChsZwzcYaVq5VCTfTP+xaJ/1XqowREj5os7wxk=,tag:2u4KpZD4TrJEZinnc7VZoA==,type:str]
+sops:
+    age:
+        - enc: |
+            -----BEGIN AGE ENCRYPTED FILE-----
+            YWdlLWVuY3J5cHRpb24ub3JnL3YxCi0+IFgyNTUxOSA5U0N5NVIrSW9zMGF5S2Vk
+            Tk9XbzMvTDE1NGttZXVPNUVBazdhbVVwVlhJCjYvWWs2c2lUQkZJdnR4TCtRMlcr
+            cWFMRndHN1hBVGpiZHl6aFdQN2FvVVkKLS0tIHI1b0h1aHlVeWdFaTBrMkVQa3hQ
+            eDBqblhxODJaQmluVi9IcE5yWVpEdVUKwk/it/HQt8vKSTKyc+dLVXOXLLfGN8JY
+            POz5djU86/gBhFDUKpL4Au/1lpPWLrrhxa0rUgdSKr5sS2Q6DA2JoQ==
+            -----END AGE ENCRYPTED FILE-----
+          recipient: age1ccdgfvtvlvz3jlu3jf0k9tplg2u8z7zw5hwzt70dm4zjtfyzleksqkra9s
+    encrypted_regex: ^(data|stringData)$
+    lastmodified: "2026-12-20T01:41:31Z"
+    mac: ENC[AES256_GCM,data:spXuKM+hngJzYATjwBL++xsBiHXg9GnCXCWw3cL/rG+yWM25P69sgtQ9vOT8o68thH8STl7+D/i8nWA56hMTyig2GvJRHkmVZC9FsfHTC/o8AZsm0R9K1Y4qK+QJa0FOIzH3+/LPpqqJdb4hkExz5GL+6TVv1wlrCe6bHtlJw5s=,iv:Jjf4xEFeK41elcdegrHsCeFLMQCc02yn5DBc/P0F13M=,tag:657brL7rmYgMIkhZ9MpHmQ==,type:str]
+    mac_only_encrypted: true
+    version: 3.13.3

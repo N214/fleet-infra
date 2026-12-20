@@ -20,7 +20,7 @@ spec:
         namespace: flux-system
   install:
     createNamespace: false
-  # OAuth client for the operator. The Secret is created by hand (not in Git); see AGENT.md.
+  # OAuth client for the operator (SOPS-encrypted in the overlay).
   valuesFrom:
     - kind: Secret
       name: tailscale-operator-oauth

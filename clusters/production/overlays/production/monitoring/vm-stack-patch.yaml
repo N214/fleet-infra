@@ -304,10 +304,10 @@ spec:
       plugins:
         - victoriametrics-metrics-datasource
         - victoriametrics-logs-datasource
-      # Secret created by hand (not in Git): keys admin-user, admin-password.
+      # SOPS-encrypted in grafana-admin.sops.yaml: keys admin-user, admin-password.
       admin:
         existingSecret: grafana-admin
-      # Secret created by hand (not in Git): keys client-id, client-secret (GitHub OAuth App).
+      # SOPS-encrypted in grafana-github-oauth.sops.yaml: keys client-id, client-secret (GitHub OAuth App).
       envValueFrom:
         GF_AUTH_GITHUB_CLIENT_ID:
           secretKeyRef:

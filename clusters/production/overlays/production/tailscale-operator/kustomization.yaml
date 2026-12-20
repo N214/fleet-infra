@@ -3,6 +3,7 @@ kind: Kustomization
 resources:
   - ../../../base/tailscale-operator
   - namespace.yaml
+  - oauth-secret.sops.yaml
 patches:
   - path: helmrelease-patch.yaml
     target:

@@ -3,6 +3,8 @@ kind: Kustomization
 resources:
   - ../../../base/monitoring
   - namespace.yaml
+  - grafana-admin.sops.yaml
+  - grafana-github-oauth.sops.yaml
 patches:
   - path: vm-stack-patch.yaml
     target:

@@ -1,0 +1,5 @@
+creation_rules:
+  - path_regex: .*\.sops\.yaml$
+    encrypted_regex: '^(data|stringData)$'
+    mac_only_encrypted: true
+    age: age1ccdgfvtvlvz3jlu3jf0k9tplg2u8z7zw5hwzt70dm4zjtfyzleksqkra9s
