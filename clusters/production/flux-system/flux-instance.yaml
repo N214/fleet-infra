@@ -29,3 +29,15 @@ spec:
     ref: "refs/heads/main"
     path: "clusters/production"
     pullSecret: "flux-system"
+  kustomize:
+    patches:
+      - patch: |
+          - op: add
+            path: /spec/decryption
+            value:
+              provider: sops
+              secretRef:
+                name: sops-age
+        target:
+          kind: Kustomization
+          name: flux-system
