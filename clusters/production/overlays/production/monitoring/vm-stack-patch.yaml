@@ -307,15 +307,15 @@ spec:
       # SOPS-encrypted in grafana-admin.sops.yaml: keys admin-user, admin-password.
       admin:
         existingSecret: grafana-admin
-      # SOPS-encrypted in grafana-github-oauth.sops.yaml: keys client-id, client-secret (GitHub OAuth App).
+      # SOPS-encrypted in grafana-google-oauth.sops.yaml: keys client-id, client-secret (Google OAuth Client).
       envValueFrom:
-        GF_AUTH_GITHUB_CLIENT_ID:
+        GF_AUTH_GOOGLE_CLIENT_ID:
           secretKeyRef:
-            name: grafana-github-oauth
+            name: grafana-google-oauth
             key: client-id
-        GF_AUTH_GITHUB_CLIENT_SECRET:
+        GF_AUTH_GOOGLE_CLIENT_SECRET:
           secretKeyRef:
-            name: grafana-github-oauth
+            name: grafana-google-oauth
             key: client-secret
       sidecar:
         dashboards:
@@ -328,10 +328,12 @@ spec:
           root_url: https://grafana.ntcloud.dev
         auth:
           disable_login_form: true
-        auth.github:
+        auth.google:
           enabled: true
           auto_login: true
-          role_attribute_path: "login == 'N214' && 'GrafanaAdmin'"
+          # Required for Google OAuth (defaults to true, unlike GitHub) so role_attribute_path & strict mode run.
+          skip_org_role_sync: false
+          role_attribute_path: "email == 'nico9156@gmail.com' && 'GrafanaAdmin'"
           role_attribute_strict: true
           allow_assign_grafana_admin: true
       route:
