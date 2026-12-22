@@ -23,7 +23,7 @@ spec:
           - 8.8.8.8
       containers:
         - name: iptv
-          image: akiralereal/iptv:latest
+          image: akiralereal/iptv:5.28.0
           imagePullPolicy: Always
           ports:
             - name: http
